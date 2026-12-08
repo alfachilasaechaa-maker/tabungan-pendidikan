@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi Tabungan Pendidikan Anak</title>
+<meta name="claude:search" content="Kalkulator simulasi tabungan pendidikan anak: isi usia anak, jenjang sekolah tujuan, biaya, inflasi, tabungan awal, setoran bulanan dan bunga, lalu lihat apakah tabungan cukup. Menampilkan status CUKUP atau KURANG, setoran ideal per bulan, grafik batang saldo dibanding garis biaya, dan tabel per tahun. Versi web dari aplikasi Python Tkinter, dengan header biru dan form di kiri.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tenang dan jelas, seperti aplikasi desktop tugas kuliah yang rapi
+   IDEA: jendela aplikasi Tkinter yang sama, dibawa ke browser
+   PICTURE: grafik batang saldo vs garis biaya, besar di kanan form
+   COLOUR and TYPE: biru #1E6091 dominan, hijau cukup, merah kurang; Inter
+   LAYOUT: header penuh, form kiri, ringkasan + tab grafik/tabel kanan; menumpuk di HP */
+:root{color-scheme:light dark;--bg:light-dark(#F4F7FA,#0f1720);--card:light-dark(#fff,#17212c);--ink:light-dark(#1d2630,#e6edf3);--mut:light-dark(#5b6670,#9aa7b3);--line:light-dark(#dfe5ea,#2a3644);--blue:#1E6091;--green:light-dark(#2D8A4E,#4cc07a);--red:light-dark(#C0392B,#ff7a6b);--grid:light-dark(#E5E8EB,#26313d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+header{background:var(--blue);color:#fff;padding:18px max(4vw,16px)}
+header h1{margin:0;font-size:clamp(22px,3vw,30px);line-height:1.1;font-weight:700}
+header p{margin:4px 0 0;color:#D6E6F2;font-size:15px}
+main{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;padding:16px max(4vw,16px) 28px;max-width:1240px;margin:0 auto}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.box>h2{margin:0 0 10px;font-size:14px;font-weight:700;color:light-dark(var(--blue),#7fb8e3)}
+label{display:block;font-size:14px;margin:10px 0 4px;color:var(--ink)}
+label:first-of-type{margin-top:0}
+input,select{width:100%;font:16px Inter,system-ui,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:light-dark(#fff,#0f1720);color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:2px solid #4a90c8;outline-offset:1px}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+.btns{display:grid;gap:8px;margin-top:16px}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:light-dark(#eef2f5,#1f2b37);color:var(--ink);cursor:pointer}
+button.main{background:var(--blue);border-color:var(--blue);color:#fff}
+button:hover{filter:brightness(.96)}
+.err{display:none;margin-top:12px;padding:10px 12px;border-radius:8px;background:light-dark(#fdecea,#3a1d1a);color:var(--red);font-size:14px}
+.err.on{display:block}
+.status{font-size:clamp(18px,2.2vw,22px);font-weight:700;color:var(--mut);line-height:1.25}
+.status.ok{color:var(--green)}.status.no{color:var(--red)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:12px}
+.stat{border-top:1px solid var(--line);padding-top:8px}
+.stat b{display:block;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mut)}
+.tabs{display:flex;gap:4px;margin-top:16px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;border:0;border-radius:8px 8px 0 0;background:transparent;padding:0 16px;color:var(--mut)}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);border:1px solid var(--line);border-bottom-color:var(--card);margin-bottom:-1px}
+.panel{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:12px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mut);margin:2px 4px 6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.legend i.l{height:3px;width:18px;vertical-align:3px}
+.fig{position:relative;min-height:360px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.empty{display:grid;place-items:center;min-height:360px;color:var(--mut);font-size:15px;text-align:center}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mut);background:light-dark(#f6f8fa,#1b2631);position:sticky;top:0}
+td:nth-child(-n+2),th:nth-child(-n+2){text-align:center}
+.tbl{max-height:420px;overflow:auto}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 28px;font-size:13px;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2630;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Simulasi Tabungan Pendidikan Anak</h1>
+  <p>Rencanakan dana sekolah anak dengan memperhitungkan inflasi dan bunga tabungan</p>
+</header>
+<main>
+  <form class="box" id="f" novalidate>
+    <h2>Data Input</h2>
+    <label for="nama">Nama anak</label><input id="nama" autocomplete="off" placeholder="contoh: Siti">
+    <label for="usia">Usia anak sekarang (tahun)</label><input id="usia" inputmode="numeric" value="2">
+    <label for="jenjang">Target jenjang pendidikan</label>
+    <select id="jenjang"><option>SD</option><option>SMP</option><option>SMA</option><option selected>Kuliah (S1)</option></select>
+    <label for="biaya">Biaya masuk saat ini (Rp)</label><input id="biaya" inputmode="numeric">
+    <label for="inflasi">Inflasi pendidikan (% / tahun)</label><input id="inflasi" inputmode="decimal" value="10.0">
+    <label for="awal">Tabungan awal (Rp)</label><input id="awal" inputmode="numeric" value="5.000.000">
+    <label for="setoran">Setoran per bulan (Rp)</label><input id="setoran" inputmode="numeric" value="500.000">
+    <label for="bunga">Bunga tabungan (% / tahun)</label><input id="bunga" inputmode="decimal" value="3.0">
+    <div class="note" id="usiaMasuk"></div>
+    <div class="err" id="err" role="alert"></div>
+    <div class="btns">
+      <button type="submit" class="main">Hitung Simulasi</button>
+      <button type="button" id="reset">Reset</button>
+      <button type="button" id="salin">Salin Laporan (.txt)</button>
+    </div>
+  </form>
+  <section>
+    <div class="box">
+      <h2>Ringkasan Hasil</h2>
+      <div class="status" id="status">Isi data lalu tekan 'Hitung Simulasi'</div>
+      <div class="stats" id="stats" hidden></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tg" aria-selected="true">Grafik</button>
+      <button type="button" role="tab" id="tt" aria-selected="false">Tabel per Tahun</button>
+    </div>
+    <div class="panel" id="pg">
+      <div class="legend"><span><i style="background:var(--blue)"></i>Saldo tabungan</span><span><i style="background:var(--green)"></i>Saldo sudah cukup</span><span><i class="l" style="background:var(--red)"></i>Perkiraan biaya pendidikan</span></div>
+      <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Grafik saldo tabungan dan biaya pendidikan per tahun"></svg></div>
+    </div>
+    <div class="panel" id="pt" hidden>
+      <div class="tbl scroll"><table><thead><tr><th>Tahun ke-</th><th>Usia Anak</th><th>Total Setoran</th><th>Bunga Didapat</th><th>Saldo Tabungan</th><th>Perkiraan Biaya</th></tr></thead><tbody id="tb"><tr><td colspan="6" style="text-align:center;color:var(--mut)">Tabel akan muncul setelah perhitungan</td></tr></tbody></table></div>
+    </div>
+  </section>
+</main>
+<footer>Versi web dari aplikasi Python + Tkinter tugas Dasar Pemrograman. Rumus dan validasinya sama dengan program Python. Biaya per jenjang hanya contoh dan bisa diganti.</footer>
+<div class="toast" id="toast"></div>
+<script>
+{
+const JENJANG={"SD":{usia:7,biaya:15e6},"SMP":{usia:13,biaya:20e6},"SMA":{usia:16,biaya:25e6},"Kuliah (S1)":{usia:18,biaya:60e6}};
+const $=id=>document.getElementById(id);
+const rp=a=>"Rp "+Math.round(a).toString().replace(/\B(?=(\d{3})+(?!\d))/g,".");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function bacaUang(t){const b=t.toUpperCase().replace("RP","").replace(/[.,]/g,"").trim();if(b===""||!/^-?\d+$/.test(b))throw 0;const v=Number(b);if(v<0)throw 0;return v}
+function bacaPersen(t){const b=t.replace("%","").replace(",",".").trim();if(b===""||isNaN(Number(b)))throw 0;const v=Number(b);if(v<0)throw 0;return v}
+const fv=(pv,i,n)=>pv*(1+i/100)**n;
+function simulasi(awal,setor,bunga,tahun,biaya,inflasi){const r=bunga/100/12;let saldo=awal,total=awal;const out=[];
+  for(let th=1;th<=tahun;th++){for(let b=0;b<12;b++){saldo=saldo*(1+r)+setor;total+=setor}
+    out.push({tahun:th,total,saldo,bunga:saldo-total,biaya:fv(biaya,inflasi,th)})}return out}
+function setoranIdeal(target,awal,bunga,tahun){const n=tahun*12,r=bunga/100/12;let p;
+  if(r===0)p=(target-awal)/n;else p=(target-awal*(1+r)**n)*r/((1+r)**n-1);return Math.max(p,0)}
+function hitung(d){const lama=d.usiaMasuk-d.usia;
+  if(lama<=0)throw new Error(`Usia anak (${d.usia} th) sudah mencapai/melewati usia masuk ${d.jenjang} (${d.usiaMasuk} th).`);
+  const tabel=simulasi(d.awal,d.setoran,d.bunga,lama,d.biaya,d.inflasi),target=fv(d.biaya,d.inflasi,lama),saldo=tabel[tabel.length-1].saldo,selisih=saldo-target;
+  return{lama,tabel,target,saldo,selisih,cukup:selisih>=0,ideal:setoranIdeal(target,d.awal,d.bunga,lama),persen:target>0?saldo/target*100:100}}
+function ambil(){const nama=$("nama").value.trim()||"Anak";const u=$("usia").value.trim();
+  if(!/^\d+$/.test(u)||+u>25)throw new Error("Usia anak harus bilangan bulat antara 0 sampai 25.");
+  const aturan=[["Biaya masuk","biaya",bacaUang],["Inflasi pendidikan","inflasi",bacaPersen],["Tabungan awal","awal",bacaUang],["Setoran per bulan","setoran",bacaUang],["Bunga tabungan","bunga",bacaPersen]];
+  const v={};for(const[n,id,f]of aturan){try{v[id]=f($(id).value)}catch(e){$(id).focus();throw new Error(`'${n}' harus berupa angka dan tidak boleh negatif.`)}}
+  if(v.biaya===0)throw new Error("Biaya masuk tidak boleh 0.");
+  if(v.inflasi>50||v.bunga>50)throw new Error("Persentase inflasi/bunga terlalu besar (maksimal 50%).");
+  const j=$("jenjang").value;return{nama,usia:+u,jenjang:j,usiaMasuk:JENJANG[j].usia,...v}}
+let D=null,H=null;
+function isiBiaya(){const j=$("jenjang").value;$("biaya").value=rp(JENJANG[j].biaya).replace("Rp ","");$("usiaMasuk").textContent=`Usia masuk ${j}: ${JENJANG[j].usia} tahun`}
+function tampil(){const s=$("status");
+  s.className="status "+(H.cukup?"ok":"no");
+  s.textContent=H.cukup?`CUKUP  -  Tabungan ${D.nama} lebih ${rp(H.selisih)}`:`KURANG  -  Tabungan ${D.nama} kurang ${rp(-H.selisih)}`;
+  const st=[[`${H.lama} tahun`,`Lama menabung (sampai usia ${D.usiaMasuk} th, masuk ${D.jenjang})`],[rp(H.target),`Perkiraan biaya nanti (sekarang ${rp(D.biaya)})`],[rp(H.saldo),`Perkiraan saldo tabungan (${H.persen.toFixed(1).replace(".",",")}% dari target)`],[rp(H.ideal),`Setoran ideal per bulan (setoran Anda ${rp(D.setoran)})`]];
+  $("stats").hidden=false;$("stats").innerHTML=st.map(([a,b])=>`<div class="stat"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("");
+  $("tb").innerHTML=H.tabel.map(b=>`<tr><td>${b.tahun}</td><td>${D.usia+b.tahun} th</td><td>${rp(b.total)}</td><td>${rp(b.bunga)}</td><td>${rp(b.saldo)}</td><td>${rp(b.biaya)}</td></tr>`).join("");
+  draw()}
+const svg=$("svg");
+function draw(){const W=svg.clientWidth,Hh=svg.clientHeight;if(!W)return;const cs=getComputedStyle(document.body);
+  if(!H){svg.innerHTML=`<text x="${W/2}" y="${Hh/2}" text-anchor="middle" style="fill:var(--mut)" font-size="15">Grafik akan muncul setelah perhitungan</text>`;return}
+  const small=W<520,L=small?52:76,R=12,T=14,B=42,aw=W-L-R,ah=Hh-T-B,t=H.tabel;
+  const mx=Math.max(...t.map(b=>Math.max(b.saldo,b.biaya)))*1.1,y=v=>T+ah-v/mx*ah;
+  const C=n=>cs.getPropertyValue(n).trim();let o="";
+  for(let i=0;i<=5;i++){const v=mx*i/5,yy=y(v);o+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" style="stroke:var(--grid)"/><text x="${L-8}" y="${yy+4}" text-anchor="end" font-size="12" style="fill:var(--mut)">${Math.round(v/1e6).toLocaleString("id-ID")} jt</text>`}
+  const n=t.length,gap=aw/n,bw=Math.max(Math.min(gap*.6,40),3),pts=[];
+  t.forEach((b,i)=>{const x=L+gap*(i+.5),col=b.saldo>=b.biaya?'--green':'--blue';
+    o+=`<rect x="${x-bw/2}" y="${y(b.saldo)}" width="${bw}" height="${y(0)-y(b.saldo)}" style="fill:var(${col})" rx="2"><title>Tahun ${b.tahun}: saldo ${rp(b.saldo)}, biaya ${rp(b.biaya)}</title></rect>`;
+    if(n<=(small?10:20)||i%2===0)o+=`<text x="${x}" y="${y(0)+16}" text-anchor="middle" font-size="12" style="fill:var(--mut)">${b.tahun}</text>`;
+    pts.push([x,y(b.biaya)])});
+  o+=`<polyline points="${pts.map(p=>p.join(",")).join(" ")}" style="fill:none;stroke:var(--red)" stroke-width="2.5"/>`;
+  o+=pts.map(([x,yy])=>`<circle cx="${x}" cy="${yy}" r="3.5" style="fill:var(--red)"/>`).join("");
+  o+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" style="stroke:var(--mut)"/><text x="${L+aw/2}" y="${Hh-6}" text-anchor="middle" font-size="13" style="fill:var(--mut)">Tahun ke-</text>`;
+  svg.innerHTML=o}
+const ro=new ResizeObserver(draw);ro.observe($("fig"));
+const mq=matchMedia("(prefers-color-scheme: dark)");mq.addEventListener?.("change",draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+function proses(e){e&&e.preventDefault();const er=$("err");
+  try{D=ambil();H=hitung(D);er.className="err";tampil()}catch(x){er.textContent=x.message;er.className="err on"}}
+$("f").addEventListener("submit",proses);
+$("jenjang").addEventListener("change",isiBiaya);
+$("reset").addEventListener("click",()=>{$("nama").value="";$("usia").value="2";$("jenjang").value="Kuliah (S1)";$("inflasi").value="10.0";$("awal").value="5.000.000";$("setoran").value="500.000";$("bunga").value="3.0";isiBiaya();D=H=null;
+  $("status").className="status";$("status").textContent="Isi data lalu tekan 'Hitung Simulasi'";$("stats").hidden=true;$("err").className="err";
+  $("tb").innerHTML=`<tr><td colspan="6" style="text-align:center;color:var(--mut)">Tabel akan muncul setelah perhitungan</td></tr>`;draw()});
+function tab(g){$("tg").setAttribute("aria-selected",g);$("tt").setAttribute("aria-selected",!g);$("pg").hidden=!g;$("pt").hidden=g;if(g)draw()}
+$("tg").addEventListener("click",()=>tab(true));$("tt").addEventListener("click",()=>tab(false));
+const pad=(s,w)=>String(s).padStart(w);
+function laporan(){const g="=".repeat(78),d=D,h=H;const isi=[g,"LAPORAN SIMULASI TABUNGAN PENDIDIKAN ANAK",g,
+  `Nama anak              : ${d.nama}`,`Usia sekarang          : ${d.usia} tahun`,`Target jenjang         : ${d.jenjang} (usia masuk ${d.usiaMasuk} tahun)`,
+  `Biaya masuk saat ini   : ${rp(d.biaya)}`,`Inflasi pendidikan     : ${d.inflasi}% per tahun`,`Tabungan awal          : ${rp(d.awal)}`,
+  `Setoran per bulan      : ${rp(d.setoran)}`,`Bunga tabungan         : ${d.bunga}% per tahun`,"-".repeat(78),
+  `Lama menabung          : ${h.lama} tahun`,`Perkiraan biaya nanti  : ${rp(h.target)}`,`Perkiraan saldo akhir  : ${rp(h.saldo)}`,
+  `Status                 : ${h.cukup?"CUKUP":"KURANG"} (${rp(Math.abs(h.selisih))})`,`Setoran ideal/bulan    : ${rp(h.ideal)}`,g,
+  `${pad("Tahun",5)} ${pad("Usia",5)} ${pad("Total Setoran",17)} ${pad("Saldo",17)} ${pad("Biaya",17)}`];
+  for(const b of h.tabel)isi.push(`${pad(b.tahun,5)} ${pad(d.usia+b.tahun,5)} ${pad(rp(b.total),17)} ${pad(rp(b.saldo),17)} ${pad(rp(b.biaya),17)}`);
+  isi.push(g);return isi.join("\n")+"\n"}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2200)}
+$("salin").addEventListener("click",async()=>{if(!H){toast("Lakukan perhitungan terlebih dahulu.");return}
+  try{await navigator.clipboard.writeText(laporan());toast("Laporan disalin. Tempel di Notepad lalu simpan sebagai .txt")}catch(e){toast("Gagal menyalin, coba lagi.")}});
+isiBiaya();proses();
+}
+</script>
+</body>
+</html>
